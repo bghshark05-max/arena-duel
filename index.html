@@ -120,6 +120,8 @@ input[type=range]{accent-color:var(--hot);width:180px}
   <div class="row"><span class="lbl">Bot</span><div class="seg" id="diff"><button data-d="easy">Easy</button><button data-d="normal" class="on">Normal</button><button data-d="hard">Hard</button></div></div>
   <div class="row"><label for="sens">Look sensitivity</label><input type="range" id="sens" min="0.3" max="2.5" step="0.05" value="1"><span class="val" id="sensv"></span></div>
   <div class="row"><label for="asens">Aiming sensitivity</label><input type="range" id="asens" min="0.1" max="1" step="0.05" value="0.5"><span class="val" id="asensv"></span></div>
+  <div class="row"><span class="lbl">Scope / aim</span><div class="seg" id="aimmode"><button data-a="hold">Hold right-click</button><button data-a="toggle">Tap to toggle</button></div></div>
+  <div class="row"><span class="lbl">Full screen</span><div class="seg" id="fsmode"><button data-f="1">On when playing</button><button data-f="0">Off</button></div><button class="ghost" id="fsnow" style="min-height:44px;padding:8px 14px">Go full screen now</button></div>
   <div class="row race"><label for="rs">Racing: sprint speed</label><input type="range" id="rs" min="0.5" max="3" step="0.05" value="1"><span class="val" id="rsv"></span></div>
   <div class="row race"><label for="rj">Racing: jump power</label><input type="range" id="rj" min="0.5" max="3" step="0.05" value="1"><span class="val" id="rjv"></span></div>
   <div class="row"><button class="go" id="play">Play vs bot</button><span class="note" style="margin:0">or press A on a controller</span></div>
@@ -144,6 +146,7 @@ input[type=range]{accent-color:var(--hot);width:180px}
   <div class="row" style="justify-content:center"><label for="asens2">Aiming sensitivity</label><input type="range" id="asens2" min="0.1" max="1" step="0.05" value="0.5"></div>
   <div class="row race" style="justify-content:center"><label for="rs2">Sprint speed</label><input type="range" id="rs2" min="0.5" max="3" step="0.05" value="1"></div>
   <div class="row race" style="justify-content:center"><label for="rj2">Jump power</label><input type="range" id="rj2" min="0.5" max="3" step="0.05" value="1"></div>
+  <div class="row" style="justify-content:center"><span class="lbl" style="min-width:0">Aim</span><div class="seg" id="aimmode2"><button data-a="hold">Hold</button><button data-a="toggle">Toggle</button></div></div>
   <div class="row" style="justify-content:center"><button class="go" id="resume">Resume</button><button class="ghost" id="quit">Quit to menu</button></div>
 </div></div>
 
@@ -631,8 +634,8 @@ function useAbility(f){const s=f.st,a=s.ability;if(a==='marker')return f.marker?
  return true;}
 
 // ================= input =================
-const keys={};let raceS=1,raceJ=1,mouseDown=false,rmb=false,latch=false,locked=false,lockWorks=false,sens=1,aimSens=.5,ignoreMouseUntil=0;
-try{const s=parseFloat(localStorage.getItem('ad-sens'));if(s>0)sens=s;const a=parseFloat(localStorage.getItem('ad-asens'));if(a>0)aimSens=a;const d=localStorage.getItem('ad-diff');if(DIFF[d])diff=d;const m=localStorage.getItem('ad-mode');if(MODES[m])mode=m;const rs=parseFloat(localStorage.getItem('ad-rs'));if(rs>0)raceS=rs;const rj=parseFloat(localStorage.getItem('ad-rj'));if(rj>0)raceJ=rj;}catch(e){}
+const keys={};let aimToggle=false,rmbT=false,fsPref=true,raceS=1,raceJ=1,mouseDown=false,rmb=false,latch=false,locked=false,lockWorks=false,sens=1,aimSens=.5,ignoreMouseUntil=0;
+try{const s=parseFloat(localStorage.getItem('ad-sens'));if(s>0)sens=s;const a=parseFloat(localStorage.getItem('ad-asens'));if(a>0)aimSens=a;const d=localStorage.getItem('ad-diff');if(DIFF[d])diff=d;const m=localStorage.getItem('ad-mode');if(MODES[m])mode=m;aimToggle=localStorage.getItem('ad-aim')==='toggle';fsPref=localStorage.getItem('ad-fs')!=='0';const rs=parseFloat(localStorage.getItem('ad-rs'));if(rs>0)raceS=rs;const rj=parseFloat(localStorage.getItem('ad-rj'));if(rj>0)raceJ=rj;}catch(e){}
 function syncSliders(){$('rs').value=$('rs2').value=raceS;$('rj').value=$('rj2').value=raceJ;$('rsv').textContent=raceS.toFixed(2)+'×';$('rjv').textContent=raceJ.toFixed(2)+'×';$('sens').value=$('sens2').value=sens;$('asens').value=$('asens2').value=aimSens;$('sensv').textContent=sens.toFixed(2)+'×';$('asensv').textContent=Math.round(aimSens*100)+'%';}
 syncSliders();
 const store=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -641,16 +644,21 @@ $('asens').oninput=$('asens2').oninput=e=>{aimSens=+e.target.value;syncSliders()
 $('rs').oninput=$('rs2').oninput=e=>{raceS=+e.target.value;syncSliders();store('ad-rs',raceS);};
 $('rj').oninput=$('rj2').oninput=e=>{raceJ=+e.target.value;syncSliders();store('ad-rj',raceJ);};
 $('modes').innerHTML=Object.entries(MODES).map(([k,m])=>'<button data-m="'+k+'">'+m.name+'</button>').join('');
-function syncMenu(){document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));document.querySelectorAll('#diff button').forEach(b=>b.classList.toggle('on',b.dataset.d===diff));$('modedesc').textContent=MODES[mode].desc;document.querySelectorAll('.race').forEach(r=>r.hidden=mode!=='racing');}
+function syncMenu(){document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));document.querySelectorAll('#diff button').forEach(b=>b.classList.toggle('on',b.dataset.d===diff));document.querySelectorAll('#aimmode button,#aimmode2 button').forEach(b=>b.classList.toggle('on',(b.dataset.a==='toggle')===aimToggle));document.querySelectorAll('#fsmode button').forEach(b=>b.classList.toggle('on',(b.dataset.f==='1')===fsPref));$('modedesc').textContent=MODES[mode].desc;document.querySelectorAll('.race').forEach(r=>r.hidden=mode!=='racing');}
 syncMenu();
 $('modes').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;store('ad-mode',mode);syncMenu();};
+$('aimmode').onclick=$('aimmode2').onclick=e=>{const b=e.target.closest('button');if(!b)return;aimToggle=b.dataset.a==='toggle';rmb=rmbT=false;store('ad-aim',aimToggle?'toggle':'hold');syncMenu();};
+$('fsmode').onclick=e=>{const b=e.target.closest('button');if(!b)return;fsPref=b.dataset.f==='1';store('ad-fs',fsPref?'1':'0');syncMenu();if(fsPref)goFull();};
+$('fsnow').onclick=()=>goFull();
 $('diff').onclick=e=>{const b=e.target.closest('button');if(!b)return;diff=b.dataset.d;store('ad-diff',diff);syncMenu();};
 function plainLock(){try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(e){}}
-function lock(){if(window.__AD_TEST)return;try{const r=canvas.requestPointerLock({unadjustedMovement:true});if(r&&r.catch)r.catch(plainLock);}catch(e){plainLock();}}
+function goFull(){try{const el=document.documentElement;const kl=()=>{try{if(navigator.keyboard&&navigator.keyboard.lock)navigator.keyboard.lock().catch(()=>{});}catch(e){}};
+ if(document.fullscreenElement){kl();return;}if(el.requestFullscreen){const r=el.requestFullscreen({navigationUI:'hide'});if(r&&r.then)r.then(kl).catch(()=>{});}}catch(e){}}
+function lock(){if(window.__AD_TEST)return;if(fsPref)goFull();try{const r=canvas.requestPointerLock({unadjustedMovement:true});if(r&&r.catch)r.catch(plainLock);}catch(e){plainLock();}}
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===canvas;ignoreMouseUntil=performance.now()+150;if(locked)lockWorks=true;else if(lockWorks&&playing())pause();});
 const playing=()=>state==='fight'||state==='countdown';
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-canvas.addEventListener('mousedown',e=>{if(!playing())return;if(!locked)lock();if(e.button===0)mouseDown=true;if(e.button===2)rmb=true;});
+canvas.addEventListener('mousedown',e=>{if(!playing())return;if(!locked)lock();if(e.button===0)mouseDown=true;if(e.button===2){if(aimToggle)rmbT=!rmbT;else rmb=true;}});
 addEventListener('mouseup',e=>{if(e.button===0){mouseDown=false;}if(e.button===2)rmb=false;});
 addEventListener('mousemove',e=>{if(!playing())return;if(!locked&&lockWorks)return;if(performance.now()<ignoreMouseUntil)return;
  const mx=e.movementX||0,my=e.movementY||0;if(Math.abs(mx)>250||Math.abs(my)>250)return;if(player.railT>0)return;
@@ -663,9 +671,9 @@ addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDow
  else if(state==='paused'&&e.code==='KeyP')resume();
  if((state==='menu'||state==='over')&&e.code==='Enter')startMatch();});
 addEventListener('keyup',e=>{keys[e.code]=false;});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseDown=rmb=false;});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseDown=rmb=rmbT=false;});
 const press={melee:false,throw:false,abil:false};
-function switchTo(f,i){if(i===f.slot||i<0||i>=f.slots.length)return;f.prev=f.slot;f.slot=i;f.reloading=f.reloading>0&&WD[f.slots[i]].type==='gun'?f.reloading:0;f.railT=0;f.cool=Math.max(f.cool,.2);if(!f.bot)showVM();}
+function switchTo(f,i){if(i===f.slot||i<0||i>=f.slots.length)return;if(!f.bot)rmbT=false;f.prev=f.slot;f.slot=i;f.reloading=f.reloading>0&&WD[f.slots[i]].type==='gun'?f.reloading:0;f.railT=0;f.cool=Math.max(f.cool,.2);if(!f.bot)showVM();}
 function cycle(d){switchTo(player,(player.slot+d+player.slots.length)%player.slots.length);}
 const pad={lx:0,ly:0,rx:0,ry:0,rt:false,lt:false,a:false,ls:false};let prevB=[];
 function pollPad(){let gp=null;try{for(const p of(navigator.getGamepads?navigator.getGamepads():[]))if(p&&p.connected){gp=p;break;}}catch(e){}
@@ -785,7 +793,7 @@ function initMatch(){initAudio();const m=MODES[mode];buildMap(m.map);
 function resetFighter(f,z,yaw){f.st=computeSt(f);setupLoadout(f);f.pos.set(0,0,z);f.yaw=yaw;f.pitch=0;f.hp=f.st.maxHp;f.stam=maxStam(f);
  Object.assign(f,{vy:0,onGround:true,reloading:0,cool:0,mcd:0,swing:0,lastHit:9,stamIdle:9,aim:false,sprint:false,abilCd:0,shieldT:0,stun:0,invuln:0,noShoot:0,shatter:0,knifeOut:0,usedDbl:false,usedLast:false,usedReb:false,burns:[],slowT:0,slowAmt:0,vuln:0,markT:0,adrenT:0,comboN:0,comboT:0,hits:0,riposteT:0,parryT:0,slamming:false,spinning:false,spinT:0,heat:0,overheat:false,railT:0,railDir:null,nestC:0,shredN:0,shredT:0,held:0,grap:null,dash:null,marker:null,markCd:0,wallT:0,abilHold:0,holdDone:false,burstN:0});
  f.mv.x=f.mv.z=f.kb.x=f.kb.z=f.lv.x=f.lv.z=0;f.ammo=magOf(f);}
-function startRound(){drafting=false;clearWorld();const flip=online&&!isHost;resetFighter(player,flip?-SPAWN:SPAWN,flip?Math.PI:0);resetFighter(bot,flip?SPAWN:-SPAWN,flip?0:Math.PI);bot.seen=false;bot.net=null;botG.rotation.x=0;botG.scale.setScalar(bot.st.hit);
+function startRound(){drafting=false;rmbT=false;clearWorld();const flip=online&&!isHost;resetFighter(player,flip?-SPAWN:SPAWN,flip?Math.PI:0);resetFighter(bot,flip?SPAWN:-SPAWN,flip?0:Math.PI);bot.seen=false;bot.net=null;botG.rotation.x=0;botG.scale.setScalar(bot.st.hit);
  Object.assign(ai,{seen:0,lost:9,abilT:1,throwT:2});showVM();$('rnd').textContent=MODES[mode].name+' · Round '+roundNo+' · first to 5';state='countdown';cdT=3;}
 function endRound(winner){if(state!=='fight')return;state='roundEnd';reT=1.8;loser=other(winner);score[winner===player?0:1]++;say(winner===player?'Round won':'Round lost',1.8);if(online&&isHost)netSend({t:'end',w:winner===player?'h':'g',s:score});}
 function afterRound(){roundNo++;
@@ -885,7 +893,7 @@ function updateEnts(dt){for(const e of ents){if(e.dead||e.ghost)continue;e.life-
 // ================= player & bot input =================
 function controlPlayer(dt,on){const p=player,ov=window.__AD_INPUT;
  const ps=sens*(p.aim?aimSens:1);if(p.railT<=0){p.yaw-=pad.rx*3.2*dt*ps;p.pitch=clamp(p.pitch-pad.ry*2.4*dt*ps,-1.5,1.5);}
- const inp=ov||{mx:(keys.KeyD?1:0)-(keys.KeyA?1:0)+pad.lx,mz:(keys.KeyW?1:0)-(keys.KeyS?1:0)-pad.ly,sprint:keys.ShiftLeft||keys.ShiftRight||pad.ls,jump:keys.Space||pad.a,fire:mouseDown||pad.rt,aim:rmb||pad.lt,melee:press.melee,throw:press.throw,abil:player.st.ability!=='marker'&&press.abil,abilHeld:keys.KeyE||pad.lb};
+ const inp=ov||{mx:(keys.KeyD?1:0)-(keys.KeyA?1:0)+pad.lx,mz:(keys.KeyW?1:0)-(keys.KeyS?1:0)-pad.ly,sprint:keys.ShiftLeft||keys.ShiftRight||pad.ls,jump:keys.Space||pad.a,fire:mouseDown||pad.rt,aim:rmb||rmbT||pad.lt,melee:press.melee,throw:press.throw,abil:player.st.ability!=='marker'&&press.abil,abilHeld:keys.KeyE||pad.lb};
  press.melee=press.throw=press.abil=false;
  if(!on){p.mv.x=p.mv.z=0;p.sprint=false;p.aim=false;return;}
  act(p,inp,dt);bobT+=dt*Math.hypot(p.mv.x,p.mv.z)*1.4;}
